@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cleanBookingContact, validateBookingContact } from "@/lib/booking-validation";
 
 type BookingPayload = {
+  idempotencyKey?: string;
   serviceId?: string;
   serviceName?: string;
   bookingDate?: string;
@@ -270,10 +271,20 @@ export async function POST(req: Request) {
     );
   }
 
-  const amount = pricing.priceGhs || pricing.amount;
-  const checkoutCurrency = pricing.priceGhs ? "GHS" : pricing.currency;
+  // Keep the amount and currency in the catalog's original denomination.
+  // Sedifex owns the GHS conversion and checkout fees.
+  const amount = pricing.amount;
+  const checkoutCurrency = pricing.currency;
+  const idempotencyKey = cleanString(booking.idempotencyKey);
+  if (!/^[a-zA-Z0-9_-]{16,120}$/.test(idempotencyKey)) {
+    return NextResponse.json({ ok: false, error: "missing-request-key", message: "Refresh the booking form and try again." }, { status: 400 });
+  }
   const syncRequestedAt = new Date().toISOString();
   const bookingPayload = {
+    idempotencyKey,
+    initializePayment: true,
+    returnUrl: config.checkoutReturnUrl,
+    sourceChannel: "client_website",
     serviceId,
     serviceName,
     customer: { name: customerName, phone: customerPhone, email: customerEmail },
@@ -289,7 +300,7 @@ export async function POST(req: Request) {
     depositAmount: amount,
     bookingStatus: "booked",
     paymentCollectionMode: "online_checkout",
-    paymentStatus: "checkout_created",
+    paymentStatus: "pending",
     syncStatus: "pending",
     syncRequestedAt,
     attributes: {
@@ -312,11 +323,12 @@ export async function POST(req: Request) {
       priceGhs: pricing.priceGhs,
       priceUsd: pricing.priceUsd,
       exchangeRateUpdatedAt: pricing.exchangeRateUpdatedAt,
-      paymentStatus: "checkout_created",
+      paymentStatus: "pending",
       paymentCollectionMode: "online_checkout",
       syncStatus: "pending",
       syncRequestedAt,
-      ...asRecord(booking.attributes)
+      ...asRecord(booking.attributes),
+      currency: checkoutCurrency
     }
   };
 
@@ -362,103 +374,27 @@ export async function POST(req: Request) {
     );
   }
 
-  const clientOrderId = `BOOKING-${bookingId}`;
-  const checkoutPayload = {
-    storeId: config.storeId,
-    store_id: config.storeId,
-    merchantId: config.storeId,
-    merchant_id: config.storeId,
-    clientOrderId,
-    client_order_id: clientOrderId,
-    orderType: "service",
-    order_type: "service",
-    currency: checkoutCurrency,
-    amount,
-    customer: { name: customerName, email: customerEmail, phone: customerPhone },
-    returnUrl: config.checkoutReturnUrl,
-    items: [{
-      id: serviceId,
-      item_id: serviceId,
-      serviceId,
-      name: serviceName,
-      serviceName,
-      unitPrice: pricing.amount,
-      price: pricing.amount,
-      currency: pricing.currency,
-      qty: 1,
-      quantity: 1,
-      type: "SERVICE",
-      item_type: "service"
-    }],
-    metadata: {
-      bookingId,
-      clientOrderId,
-      channel: "client-website",
-      sourceChannel: "client_website",
-      source: "kwaku_website_booking_form",
-      bookingDate,
-      bookingTime,
-      serviceName,
-      listedAmount: pricing.amount,
-      listedCurrency: pricing.currency,
-      priceGhs: pricing.priceGhs,
-      priceUsd: pricing.priceUsd,
-      exchangeRateUpdatedAt: pricing.exchangeRateUpdatedAt
-    },
-    syncStatus: "pending",
-    syncRequestedAt
-  };
-
-  const checkoutPaths = ["/integration/checkout/create", "/integrationCheckoutCreate"];
-  let checkoutResponse: Response | undefined;
-  let checkoutData: Record<string, unknown> = {};
-
-  for (const path of checkoutPaths) {
-    const endpoint = new URL(path, config.baseUrl);
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: getHeaders(config),
-      body: JSON.stringify(checkoutPayload),
-      cache: "no-store"
-    });
-
-    const data = asRecord(await response.json().catch(() => ({})));
-    checkoutResponse = response;
-    checkoutData = data;
-
-    if (response.ok) break;
-    if (path === checkoutPaths[0] && response.status === 404) continue;
-    if (path === checkoutPaths[0]) continue;
+  const tracking = resolveTrackingFields(bookingData);
+  function trustedUrl(value: unknown, recovery = false) {
+    try {
+      const url = new URL(cleanString(value));
+      if (url.protocol !== "https:" || url.username || url.password || url.port) return undefined;
+      if (recovery) return url.hostname === "pay.sedifex.com" && /^\/booking-payment\/[a-f0-9]{64}$/.test(url.pathname) ? url.toString() : undefined;
+      return url.hostname === "checkout.paystack.com" ? url.toString() : undefined;
+    } catch { return undefined; }
   }
-
-  const checkoutUrl = resolveCheckoutUrl(checkoutData);
-  if (!checkoutResponse?.ok || !checkoutUrl) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: "checkout-create-failed",
-        message: "Booking was created but Paystack checkout could not open.",
-        bookingId,
-        reference: resolveTrackingFields(checkoutData).reference,
-        details: checkoutData
-      },
-      { status: checkoutResponse?.status || 502 }
-    );
-  }
-
-  const tracking = resolveTrackingFields(checkoutData);
-
+  const checkoutUrl = trustedUrl(resolveCheckoutUrl(bookingData) || bookingData.paymentUrl);
+  const recoveryUrl = trustedUrl(bookingData.recoveryUrl, true);
+  // Never issue a second checkout request for an already-created booking.
+  // Redirect to Sedifex's recovery link if initialization failed.
   return NextResponse.json({
     ok: true,
-    message: "Booking created. Redirecting to secure checkout.",
     bookingId,
-    reference: tracking.reference,
-    sedifexOrderId: tracking.sedifexOrderId,
-    orderId: tracking.orderId,
-    clientOrderId: tracking.clientOrderId || clientOrderId,
-    checkoutUrl,
-    authorizationUrl: checkoutUrl,
-    booking: bookingData,
-    checkout: checkoutData
+    reference: cleanOptionalString(bookingData.paymentReference) || tracking.reference || bookingId,
+    checkoutUrl: checkoutUrl || recoveryUrl,
+    paymentRecoveryRequired: !checkoutUrl,
+    message: checkoutUrl ? "Booking saved. Redirecting to secure checkout." :
+      recoveryUrl ? "Booking saved. Continue using the secure Sedifex payment link." :
+      "Your booking is saved, but payment could not open. Contact us with reference " + (tracking.reference || bookingId) + ". Do not make another booking."
   });
 }
