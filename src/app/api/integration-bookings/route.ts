@@ -276,7 +276,7 @@ export async function POST(req: Request) {
   const amount = pricing.amount;
   const checkoutCurrency = pricing.currency;
   const idempotencyKey = cleanString(booking.idempotencyKey);
-  if (!/^[a-zA-Z0-9_-]{16,120}$/.test(idempotencyKey)) {
+  if (!/^[a-zA-Z0-9_-]{20,120}$/.test(idempotencyKey)) {
     return NextResponse.json({ ok: false, error: "missing-request-key", message: "Refresh the booking form and try again." }, { status: 400 });
   }
   const syncRequestedAt = new Date().toISOString();
@@ -348,11 +348,10 @@ export async function POST(req: Request) {
   if (!bookingResponse.ok) {
     console.error("Sedifex booking create failed", {
       status: bookingResponse.status,
-      body: bookingData,
+      code: cleanOptionalString(bookingData.error),
+      requestId,
       serviceId,
-      serviceName,
-      storeId: config.storeId,
-      customerEmail
+      storeId: config.storeId
     });
 
     return NextResponse.json(
@@ -384,6 +383,7 @@ export async function POST(req: Request) {
     } catch { return undefined; }
   }
   const checkoutUrl = trustedUrl(resolveCheckoutUrl(bookingData) || bookingData.paymentUrl);
+  const alreadyPaid = ["paid", "success", "settled", "verified"].includes(cleanString(bookingData.paymentStatus).toLowerCase());
   const recoveryUrl = trustedUrl(bookingData.recoveryUrl, true);
   // Never issue a second checkout request for an already-created booking.
   // Redirect to Sedifex's recovery link if initialization failed.
@@ -392,8 +392,8 @@ export async function POST(req: Request) {
     bookingId,
     reference: cleanOptionalString(bookingData.paymentReference) || tracking.reference || bookingId,
     checkoutUrl: checkoutUrl || recoveryUrl,
-    paymentRecoveryRequired: !checkoutUrl,
-    message: checkoutUrl ? "Booking saved. Redirecting to secure checkout." :
+    paymentRecoveryRequired: !checkoutUrl && !alreadyPaid,
+    message: alreadyPaid ? "Your existing booking payment has already been recorded." : checkoutUrl ? "Booking saved. Redirecting to secure checkout." :
       recoveryUrl ? "Booking saved. Continue using the secure Sedifex payment link." :
       "Your booking is saved, but payment could not open. Contact us with reference " + (tracking.reference || bookingId) + ". Do not make another booking."
   });
