@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { cleanBookingContact, validateBookingContact } from "@/lib/booking-validation";
 
@@ -96,6 +96,8 @@ function getCheckoutUrl(data: BookingApiResponse | null) {
 export function BookingForm({ serviceOptions }: BookingFormProps) {
   // Keep query-string service selection on the client so /book can be cached by the CDN.
   const searchParams = useSearchParams();
+  const requestAttempt = useRef<{ signature: string; key: string } | null>(null);
+  const submittingRef = useRef(false);
   const prefilledServiceId = searchParams.get("serviceId") ?? undefined;
   const prefilledServiceName = searchParams.get("serviceName") ?? undefined;
   const preselectedService = getInitialService(serviceOptions, prefilledServiceId, prefilledServiceName);
@@ -182,6 +184,7 @@ export function BookingForm({ serviceOptions }: BookingFormProps) {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submittingRef.current) return;
     setResultMessage(null);
 
     const nextErrors = validate(formState);
@@ -211,12 +214,17 @@ export function BookingForm({ serviceOptions }: BookingFormProps) {
       }
     };
 
+    const signature = JSON.stringify(payload);
+    if (requestAttempt.current?.signature !== signature) {
+      requestAttempt.current = { signature, key: crypto.randomUUID() };
+    }
+    submittingRef.current = true;
     setIsSubmitting(true);
     try {
       const response = await fetch("/api/integration-bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({ ...payload, idempotencyKey: requestAttempt.current.key })
       });
       const data = (await response.json().catch(() => null)) as BookingApiResponse | null;
 
@@ -261,6 +269,7 @@ export function BookingForm({ serviceOptions }: BookingFormProps) {
     } catch {
       setResultMessage({ kind: "error", text: "Network error. Please check your connection and try again." });
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   }
