@@ -189,7 +189,7 @@ export default function Foundation() {
             <HeartHandshake size={28} aria-hidden /> Ghana · Planned launch 2027
           </div>
           <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Kwaku Lotteryy <span className="text-amber-200">Foundation</span></h1>
-          <p className="mt-3 text-lg">Giving Back to Society, Restoring Hope and Transforming Lives.</p>
+          <p className="mt-3 text-lg">Beyond Travel, Touching Lives</p>
           <a href="#donate" className="mt-5 inline-block rounded-full bg-amber-200 px-6 py-2 font-bold text-[#0b2d4f] lg:hidden">Donate</a>
         </div>
         <div className="grid items-start gap-6 lg:grid-cols-[1.25fr_1fr]">
@@ -203,7 +203,7 @@ export default function Foundation() {
         </div>
         <div className="mt-9 text-center">
           <p>Every act of kindness matters. Every life matters. Together, we can make a difference.</p>
-          <p className="mt-3 font-semibold text-amber-200">Kwaku Lotteryy Foundation — Giving Back, Changing Lives.</p>
+          <p className="mt-3 font-semibold text-amber-200">Kwaku Lotteryy Foundation — Beyond Travel, Touching Lives.</p>
         </div>
       </div>
     </div>
