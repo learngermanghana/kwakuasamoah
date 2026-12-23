@@ -1,3 +1,4 @@
+import { FloatingLinks } from "./floating-links";
 import type { Metadata } from "next";
 import "./globals.css";
 import { Header } from "@/components/header";
@@ -62,8 +63,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <Header />
         <main>{children}</main>
         <Footer />
-        <WhatsAppFloat />
-        <MailingListCta />
+        <FloatingLinks>
+          <WhatsAppFloat />
+          <MailingListCta />
+        </FloatingLinks>
       </body>
     </html>
   );
