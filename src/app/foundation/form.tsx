@@ -43,13 +43,13 @@ export function DonationForm({ enabled }: { enabled: boolean }) {
         <input className={input} name="name" autoComplete="name" required maxLength={120} />
       </label>}
       {enabled && <label className="block text-sm font-semibold">Email for your receipt
-        <input className={input} name="email" autoComplete="email" required type="email" maxLength={254} />
+        <input className={input} name="email" autoComplete="email" required type="email" maxLength={220} />
       </label>}
       <button disabled={!enabled || pending} className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0b2d4f] p-4 font-bold text-white hover:bg-teal-800 disabled:cursor-default disabled:opacity-60">
         <LockKeyhole size={17} aria-hidden />{pending ? "Opening Paystack…" : "Donate with Paystack"}
       </button>
       {error && <p role="alert" className="text-red-800">{error}</p>}
-      <p className="text-center text-sm text-slate-600">{enabled ? "Sedifex records your donation. Review the total, including any processing fee, on Paystack before paying." : "Online donations are currently unavailable."}</p>
+      <p className="text-center text-sm text-slate-600">{enabled ? "Sedifex records your gift after Paystack confirms payment. Review the total, including any processing fee, on Paystack before paying." : "Online donations are currently unavailable."}</p>
     </form>
   );
 }
