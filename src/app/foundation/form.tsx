@@ -11,7 +11,7 @@ export function DonationForm({ enabled }: { enabled: boolean }) {
   return (
     <form action={action} className="space-y-5">
       <fieldset className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <legend className="mb-3 text-sm font-semibold">Choose a one-time gift</legend>
+        <legend className="mb-3 text-sm font-semibold">Choose a one-time gift from GH₵1</legend>
         {[10, 25, 50, 100].map(value => (
           <button type="button" key={value} aria-pressed={Number(amount) === value}
             onClick={() => setAmount(String(value))}
