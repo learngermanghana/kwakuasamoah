@@ -148,13 +148,24 @@ function Directory() {
           We will listen to the people we serve, identify genuine needs and use donations responsibly to offer practical help and lasting opportunities. We plan to begin in Ghana in 2027 and expand as our resources and capacity grow.
         </FolderRow>
       </FolderRow>
-      <FolderRow title="Our Projects" purpose="Ongoing and completed charitable projects">
-        <FolderRow title="Ongoing Projects">Our first projects in Ghana are in planning. No active projects have been announced.</FolderRow>
-        <FolderRow title="Completed Projects">No completed projects have been published yet. Project summaries will describe the work, location and results.</FolderRow>
+      <FolderRow title="Founder’s Message" purpose="A note from Kwaku Lotteryy">
+        <div className="space-y-4 py-4 text-sm leading-6 text-slate-700 sm:text-base sm:leading-7">
+          <p>Giving back to my country is something I deeply value. I believe that making a difference in society goes beyond providing information and guidance.</p>
+          <p>There are children who need educational support, patients who cannot afford medical treatment, young people who need opportunities to become financially independent, and vulnerable individuals who need assistance to improve their living conditions.</p>
+          <p>The Kwaku Lotteryy Foundation has been established as a humanitarian initiative to contribute towards addressing these challenges. We may not be able to solve every problem, but we can make a difference in the lives of the people we are able to reach.</p>
+          <p>This is my way of giving back to society.</p>
+          <p><strong>Kwaku Lotteryy</strong><br />Founder, Kwaku Lotteryy Foundation.</p>
+        </div>
       </FolderRow>
-      <FolderRow title="Upcoming Outreach" purpose="Planned donation exercises">
-        <FolderRow title="Outreach Calendar">We plan to begin in Ghana in 2027. Dates and locations for the first donation exercises have yet to be announced.</FolderRow>
+      <FolderRow title="Our Projects" purpose="Ongoing charitable projects">
+        <FolderRow title="Ongoing Projects">Our first projects in Ghana are in planning. No active projects have been announced.</FolderRow>
+      </FolderRow>
+      <FolderRow title="Upcoming Projects" purpose="Planned charitable projects and donation exercises">
+        <FolderRow title="Project Calendar">We plan to begin in Ghana in 2027. Dates and locations for the first donation exercises have yet to be announced.</FolderRow>
         <FolderRow title="Volunteer or Donate Supplies">Tell us where you are based, when you are available and what you would like to contribute.<Email subject="Outreach support">Offer outreach support</Email></FolderRow>
+      </FolderRow>
+      <FolderRow title="Completed Projects" purpose="Past charitable projects and their results">
+        <p className="py-4 text-sm leading-6 text-slate-700 sm:text-base sm:leading-7">No completed projects have been published yet. Project summaries will describe the work, location and results.</p>
       </FolderRow>
       <FolderRow title="Our Impact" purpose="Beneficiaries and achievements">
         <FolderRow title="Beneficiaries">No beneficiary figures have been published yet. Summaries will describe who received support while protecting personal details.</FolderRow>
