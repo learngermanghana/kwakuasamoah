@@ -1,5 +1,6 @@
-import Link from "next/link";
-import { HeartHandshake, Hospital, GraduationCap, HouseHeart, Accessibility, Users, Wrench, HandHeart, ChevronDown } from "lucide-react";
+import { siteConfig } from "@/lib/site-config";
+import type { ReactNode } from "react";
+import { HeartHandshake, Hospital, GraduationCap, HouseHeart, Accessibility, Users, Wrench, HandHeart, ChevronDown, Folder, FolderOpen } from "lucide-react";
 import { DonationForm } from "./form";
 import { donationStore } from "./donation";
 
@@ -79,86 +80,132 @@ const values = [
   ["Sustainable Impact", "We look for ways to help people improve their lives for years to come."]
 ];
 
-const heading = "text-3xl font-bold tracking-tight text-[#0b2d4f] sm:text-4xl";
-const wrap = "mx-auto max-w-6xl px-5 py-14 lg:py-20";
+function FolderRow({ title, purpose, children }: {
+  title: string; purpose?: string; children: ReactNode;
+}) {
+  return (
+    <details className={(purpose ? "group/root" : "group/folder") + " border-b border-slate-200 last:border-0"}>
+      <summary className="flex cursor-pointer list-none items-center gap-2 py-4 text-sm hover:bg-teal-50 focus-visible:outline-teal-700 sm:gap-3 sm:text-base [&::-webkit-details-marker]:hidden">
+        <span className="flex-1 min-w-0 font-semibold text-[#0b2d4f]">
+          <Folder size={17} aria-hidden className={purpose ? "mr-1 inline text-teal-700 group-open/root:hidden" : "mr-1 inline text-teal-700 group-open/folder:hidden"} />
+          <FolderOpen size={17} aria-hidden className={purpose ? "mr-1 hidden text-teal-700 group-open/root:inline" : "mr-1 hidden text-teal-700 group-open/folder:inline"} />
+          {title}
+        </span>
+        {purpose && <span className="min-w-0 flex-1 text-slate-600">{purpose}</span>}
+        <ChevronDown size={16} aria-hidden className={purpose ? "shrink-0 text-teal-700 group-open/root:rotate-180" : "shrink-0 text-teal-700 group-open/folder:rotate-180"} />
+      </summary>
+      <div className={purpose ? "mb-3 border-l-2 border-teal-600 bg-teal-50/50 px-3 sm:px-5" : "pb-5 text-sm leading-6 text-slate-700 sm:text-base sm:leading-7"}>
+        {children}
+      </div>
+    </details>
+  );
+}
+
+function Email({ subject, children }: { subject: string; children: ReactNode }) {
+  return (
+    <a className="mt-2 block break-words font-semibold text-teal-800 underline underline-offset-4"
+      href={"mailto:" + siteConfig.email + "?subject=" + encodeURIComponent("Kwaku Lotteryy Foundation – " + subject)}>
+      {children}
+    </a>
+  );
+}
+
+function Directory() {
+  return (
+    <section id="directory" aria-label="Foundation menu" className="min-w-0 scroll-mt-28 rounded-3xl bg-white px-4 py-5 text-[#0b2d4f] sm:px-7">
+      <div className="flex gap-2 border-b-2 border-teal-700 pb-3 text-sm font-bold sm:gap-3 sm:text-base">
+        <span className="flex-1">Menu</span><span className="flex-1">Purpose</span><span className="w-4" />
+      </div>
+      <FolderRow title="About the Foundation" purpose="Mission, vision and objectives">
+        <FolderRow title="Our Story">
+          Kwaku Lotteryy’s work in travel education and visa guidance helps people explore opportunities abroad. The Foundation grew from a belief that success also means helping others find opportunities close to home. We aim to support individuals, families, institutions and communities regardless of religion, ethnicity, gender or social background.
+        </FolderRow>
+        <FolderRow title="Our Mission">
+          To improve the lives of people facing hardship through humanitarian assistance, healthcare, education, community development and opportunities to earn a living.
+        </FolderRow>
+        <FolderRow title="Our Vision">
+          A society where everyone can access basic necessities, quality education, healthcare and opportunities to succeed, regardless of financial hardship, disability or personal circumstances.
+        </FolderRow>
+        <FolderRow title="Objectives and Areas of Focus">
+          <p>We aim to address immediate needs and create lasting opportunities in seven areas. Select an area to see how we plan to help.</p>
+          {areas.map(({ icon: Icon, title, examples }) => (
+            <details key={title} className="mt-3">
+              <summary className="cursor-pointer font-semibold text-teal-800">
+                <Icon size={17} aria-hidden className="mr-1 inline" />{title}
+              </summary>
+              <ul className="mt-2 list-disc space-y-2 pl-5">
+                {examples.map(example => <li key={example}>{example}</li>)}
+              </ul>
+            </details>
+          ))}
+        </FolderRow>
+        <FolderRow title="Our Core Values">
+          <dl className="space-y-3">
+            {values.map(([name, text]) => <div key={name}><dt className="font-bold">{name}</dt><dd>{text}</dd></div>)}
+          </dl>
+        </FolderRow>
+        <FolderRow title="Our Commitment">
+          We will listen to the people we serve, identify genuine needs and use donations responsibly to offer practical help and lasting opportunities. We plan to begin in Ghana in 2027 and expand as our resources and capacity grow.
+        </FolderRow>
+      </FolderRow>
+      <FolderRow title="Our Projects" purpose="Ongoing and completed charitable projects">
+        <FolderRow title="Ongoing Projects">Our first projects in Ghana are in planning. No active projects have been announced.</FolderRow>
+        <FolderRow title="Completed Projects">No completed projects have been published yet. Project summaries will describe the work, location and results.</FolderRow>
+      </FolderRow>
+      <FolderRow title="Upcoming Outreach" purpose="Planned donation exercises">
+        <FolderRow title="Outreach Calendar">We plan to begin in Ghana in 2027. Dates and locations for the first donation exercises have yet to be announced.</FolderRow>
+        <FolderRow title="Volunteer or Donate Supplies">Tell us where you are based, when you are available and what you would like to contribute.<Email subject="Outreach support">Offer outreach support</Email></FolderRow>
+      </FolderRow>
+      <FolderRow title="Our Impact" purpose="Beneficiaries and achievements">
+        <FolderRow title="Beneficiaries">No beneficiary figures have been published yet. Summaries will describe who received support while protecting personal details.</FolderRow>
+        <FolderRow title="Achievements">Verified outcomes will appear here after the first projects take place.</FolderRow>
+      </FolderRow>
+      <FolderRow title="Gallery" purpose="Photos and videos of charitable activities">
+        <FolderRow title="Photos">No Foundation photographs have been published yet.</FolderRow>
+        <FolderRow title="Videos">No Foundation videos have been published yet.</FolderRow>
+      </FolderRow>
+      <FolderRow title="Financial Transparency" purpose="Donations received and expenditure reports">
+        <FolderRow title="Donations Received">Gifts go into a general fund for charitable work. No public donation totals have been published yet.<Email subject="Donation records">Ask about donations</Email></FolderRow>
+        <FolderRow title="Expenditure Reports">No expenditure reports have been published yet. These reports will show how funds were used during each reporting period.<Email subject="Expenditure reports">Ask about expenditure</Email></FolderRow>
+      </FolderRow>
+      <FolderRow title="Partner With Us" purpose="Individuals and organisations interested in supporting">
+        <FolderRow title="Individuals">Share your skills, volunteer your time or offer supplies. Tell us how you would like to help.<Email subject="Individual partnership">Offer your support</Email></FolderRow>
+        <FolderRow title="Organisations">Schools, hospitals, businesses and community groups can propose a project or offer resources. Include your organisation’s name, location and proposed contribution.<Email subject="Organisation partnership">Propose a partnership</Email></FolderRow>
+      </FolderRow>
+      <FolderRow title="Contact Us" purpose="Foundation enquiries">
+        <FolderRow title="General Enquiries">For questions about the Foundation, email our team.<Email subject="General enquiry">{siteConfig.email}</Email></FolderRow>
+        <FolderRow title="Donation Enquiries">For payment questions, include your transaction reference. Please keep card details and PINs private.<Email subject="Donation enquiry">{siteConfig.email}</Email></FolderRow>
+      </FolderRow>
+    </section>
+  );
+}
 
 export default function Foundation() {
   return (
-    <>
-      <section className="bg-linear-to-br from-[#082947] via-[#0b3854] to-[#0d6f73]">
-        <div className="mx-auto grid max-w-6xl items-center gap-9 px-5 py-10 text-white lg:grid-cols-2 lg:gap-20 lg:py-14">
-          <div>
-            <div className="mb-6 flex items-center gap-3 text-sm font-semibold uppercase tracking-widest text-amber-200">
-              <HeartHandshake size={36} strokeWidth={1.5} aria-hidden /> Ghana · Planned launch 2027
-            </div>
-            <h1 className="text-4xl font-bold tracking-tight sm:text-6xl">Kwaku Lotteryy <span className="block text-amber-200">Foundation</span></h1>
-            <p className="mt-6 max-w-md text-2xl font-medium leading-snug">Giving Back to Society, Restoring Hope and Transforming Lives.</p>
-            <p className="mt-5 max-w-md leading-7 text-teal-50">Your gift goes into a general fund so we can respond where the need is greatest. It could help pay a hospital bill, keep a child in school or equip a young apprentice with tools.</p>
-            <a href="#focus" className="mt-6 inline-flex items-center gap-2 font-semibold text-amber-200 underline underline-offset-4">Explore our seven areas of focus <ChevronDown size={18} aria-hidden /></a>
+    <div className="bg-linear-to-br from-[#082947] via-[#0b3854] to-[#0d6f73] text-white">
+      <div className="mx-auto max-w-7xl px-4 py-9 sm:px-7 lg:py-14">
+        <div className="mb-8 text-center">
+          <div className="mb-4 flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-widest text-amber-200">
+            <HeartHandshake size={28} aria-hidden /> Ghana · Planned launch 2027
           </div>
-          <div id="donate" className="min-w-0 scroll-mt-28 rounded-3xl bg-[#fffdf8] p-6 text-[#0b2d4f] shadow-xl sm:p-10">
+          <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Kwaku Lotteryy <span className="text-amber-200">Foundation</span></h1>
+          <p className="mt-3 text-lg">Giving Back to Society, Restoring Hope and Transforming Lives.</p>
+          <a href="#donate" className="mt-5 inline-block rounded-full bg-amber-200 px-6 py-2 font-bold text-[#0b2d4f] lg:hidden">Donate</a>
+        </div>
+        <div className="grid items-start gap-6 lg:grid-cols-[1.25fr_1fr]">
+          <Directory />
+          <section id="donate" className="min-w-0 scroll-mt-28 rounded-3xl bg-[#fffdf8] p-6 text-[#0b2d4f] sm:p-8">
+            <h2 className="text-2xl font-bold">Support the Foundation</h2>
+            <p className="mt-2 mb-5 text-sm leading-6">Your gift goes into a general fund so we can respond where the need is greatest. It could help pay a hospital bill, keep a child in school or provide tools for an apprentice.</p>
             <DonationForm enabled={Boolean(donationStore())} />
-          </div>
+            <a href="#directory" className="mt-5 block text-center font-semibold text-teal-800 underline lg:hidden">Back to the Foundation menu</a>
+          </section>
         </div>
-      </section>
-      <section className={wrap + " grid gap-10 lg:grid-cols-2 lg:gap-20"}>
-        <div className="space-y-5 leading-7 text-slate-700">
-          <h2 className={heading}>About Us</h2>
-          <p>Kwaku Lotteryy’s work in travel education and visa guidance helps people explore opportunities abroad. The Foundation grew from a belief that success also means helping others find opportunities close to home.</p>
-          <p>We plan to work with individuals, families, institutions and communities facing financial, educational, medical and social challenges. Through donations, outreach and practical support, we aim to restore hope and improve everyday life, regardless of religion, ethnicity, gender or social background.</p>
+        <div className="mt-9 text-center">
+          <p>Every act of kindness matters. Every life matters. Together, we can make a difference.</p>
+          <p className="mt-3 font-semibold text-amber-200">Kwaku Lotteryy Foundation — Giving Back, Changing Lives.</p>
         </div>
-        <div className="space-y-7 rounded-3xl bg-[#e6f3ef] p-7 leading-7 text-[#0b2d4f] sm:p-9">
-          <div><h2 className="mb-2 text-xl font-bold text-teal-800">Our Mission</h2>
-            <p>To improve the lives of people facing hardship through humanitarian assistance, healthcare, education, community development and opportunities to earn a living.</p>
-          </div>
-          <div><h2 className="mb-2 text-xl font-bold text-teal-800">Our Vision</h2>
-            <p>A society where everyone can access basic necessities, quality education, healthcare and opportunities to succeed, regardless of financial hardship, disability or personal circumstances.</p>
-          </div>
-        </div>
-      </section>
-      <section id="focus" className="scroll-mt-24 bg-white">
-        <div className={wrap}>
-          <h2 className={heading}>Our Areas of Focus</h2>
-          <p className="mt-3 mb-8 text-slate-600">Select an area to see how the Foundation plans to help.</p>
-          <div className="divide-y divide-slate-200 border-y border-slate-200">
-            {areas.map(({ icon: Icon, title, examples }) => (
-              <details key={title} className="group">
-                <summary className="flex cursor-pointer list-none items-center gap-4 py-5 text-lg font-semibold text-[#0b2d4f] hover:text-teal-700 focus-visible:outline-teal-700">
-                  <Icon size={24} aria-hidden className="shrink-0 text-teal-700" />
-                  {title}
-                  <ChevronDown aria-hidden className="ml-auto shrink-0 group-open:rotate-180" />
-                </summary>
-                <ul className="ml-10 max-w-3xl list-disc space-y-2 pb-6 pl-5 leading-7 text-slate-700 marker:text-teal-700">
-                  {examples.map(example => <li key={example}>{example}</li>)}
-                </ul>
-              </details>
-            ))}
-          </div>
-        </div>
-      </section>
-      <section className={wrap}>
-        <h2 className={heading}>Our Core Values</h2>
-        <dl className="mt-9 grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
-          {values.map(([name, text]) => (
-            <div key={name} className="border-l-2 border-amber-400 pl-5">
-              <dt className="text-lg font-bold text-teal-800">{name}</dt>
-              <dd className="mt-1 leading-7 text-slate-700">{text}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-      <section className="bg-[#0b2d4f] px-5 py-16 text-center text-white">
-        <div className="mx-auto max-w-2xl">
-          <h2 className="text-3xl font-bold">Our Commitment</h2>
-          <p className="mt-5 leading-7">We will listen to the people we serve, identify genuine needs and use donations responsibly to offer practical help and lasting opportunities. We plan to begin in Ghana in 2027 and expand as our resources and capacity grow.</p>
-          <p className="mt-5 font-medium text-amber-200">Every act of kindness matters. Every life matters. Together, we can make a difference.</p>
-          <div className="my-8 flex flex-wrap items-center justify-center gap-6">
-            <a href="#donate" className="rounded-xl bg-amber-200 px-6 py-3 font-bold text-[#0b2d4f] hover:bg-amber-100">Make a donation</a>
-            <Link href="/contact" className="underline underline-offset-4">Contact the Foundation</Link>
-          </div>
-          <p className="text-sm">Kwaku Lotteryy Foundation — Giving Back, Changing Lives.</p>
-        </div>
-      </section>
-    </>
+      </div>
+    </div>
   );
 }
