@@ -12,8 +12,8 @@ export async function checkout(form: FormData) {
   const email = String(form.get("email") ?? "").trim();
   const raw = String(form.get("amount") ?? "").trim();
   if (!storeId) return { error: "Online donations are unavailable." };
-  if (!/^\d{1,7}(\.\d{1,2})?$/.test(raw) || Number(raw) < 1)
-    return { error: "Enter at least GH₵1 and use up to two decimal places." };
+  if (!/^\d{1,7}(\.\d{1,2})?$/.test(raw) || Number(raw) <= 0)
+    return { error: "Enter a positive amount with up to two decimal places." };
   if (!name || name.length > 120 || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
     return { error: "Enter your name and a valid email address." };
 
