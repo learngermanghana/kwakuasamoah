@@ -1,4 +1,5 @@
 import { siteConfig } from "@/lib/site-config";
+import Image from "next/image";
 import type { ReactNode } from "react";
 import { HeartHandshake, Hospital, GraduationCap, HouseHeart, Accessibility, Users, Wrench, HandHeart, ChevronDown, Folder, FolderOpen } from "lucide-react";
 import { DonationForm } from "./form";
@@ -110,23 +111,33 @@ function Email({ subject, children }: { subject: string; children: ReactNode }) 
   );
 }
 
-function Directory() {
+function AboutFoundation() {
   return (
-    <section id="directory" aria-label="Foundation menu" className="min-w-0 scroll-mt-28 rounded-3xl bg-white px-4 py-5 text-[#0b2d4f] sm:px-7">
-      <div className="flex gap-2 border-b-2 border-teal-700 pb-3 text-sm font-bold sm:gap-3 sm:text-base">
-        <span className="flex-1">Menu</span><span className="flex-1">Purpose</span><span className="w-4" />
+    <section id="about-foundation" aria-labelledby="about-heading" className="mb-6 scroll-mt-28 rounded-3xl bg-[#fffdf8] p-5 text-[#0b2d4f] sm:p-8">
+      <div className="grid items-start gap-6 lg:grid-cols-[1.15fr_1fr] lg:gap-10">
+        <div>
+          <h2 id="about-heading" className="text-sm font-bold uppercase tracking-wider text-teal-800">About the Foundation</h2>
+          <p className="mt-2 max-w-lg text-3xl font-bold leading-tight sm:text-4xl">Beyond Travel, Touching Lives</p>
+          <div className="mt-4 space-y-3 text-base leading-7 text-slate-700">
+            <p>The Kwaku Lotteryy Foundation is a humanitarian initiative born out of a passion for helping others, giving back to society and making a meaningful difference in the lives of vulnerable and underprivileged individuals.</p>
+            <p>Beyond travel education, visa guidance and creating awareness about international opportunities, Kwaku Lotteryy believes that true success is not only measured by personal achievements but also by the positive impact we make in the lives of others.</p>
+            <p>The foundation aims to support individuals, families, institutions and communities facing financial, educational, medical and social challenges.</p>
+            <p>Through charitable donations, community outreach, educational support and humanitarian initiatives, we seek to restore hope, create opportunities and improve the quality of life of those in need, regardless of their religion, ethnicity, gender or social background.</p>
+          </div>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+          <section className="rounded-xl border border-teal-100 border-l-4 border-l-teal-700 bg-white p-4">
+            <h3 className="font-bold">Our Mission</h3>
+            <p className="mt-1 text-sm leading-6 text-slate-700">To improve the lives of people facing hardship through humanitarian assistance, healthcare, education, community development and opportunities to earn a living.</p>
+          </section>
+          <section className="rounded-xl border border-teal-100 border-l-4 border-l-teal-700 bg-white p-4">
+            <h3 className="font-bold">Our Vision</h3>
+            <p className="mt-1 text-sm leading-6 text-slate-700">A society where everyone can access basic necessities, quality education, healthcare and opportunities to succeed, regardless of financial hardship, disability or personal circumstances.</p>
+          </section>
+        </div>
       </div>
-      <FolderRow title="About the Foundation" purpose="Mission, vision and objectives">
-        <FolderRow title="Our Story">
-          Kwaku Lotteryy’s work in travel education and visa guidance helps people explore opportunities abroad. The Foundation grew from a belief that success also means helping others find opportunities close to home. We aim to support individuals, families, institutions and communities regardless of religion, ethnicity, gender or social background.
-        </FolderRow>
-        <FolderRow title="Our Mission">
-          To improve the lives of people facing hardship through humanitarian assistance, healthcare, education, community development and opportunities to earn a living.
-        </FolderRow>
-        <FolderRow title="Our Vision">
-          A society where everyone can access basic necessities, quality education, healthcare and opportunities to succeed, regardless of financial hardship, disability or personal circumstances.
-        </FolderRow>
-        <FolderRow title="Objectives and Areas of Focus">
+      <section aria-labelledby="objectives-heading" className="mt-6 rounded-xl border border-teal-100 border-l-4 border-l-teal-700 bg-white p-4 text-sm leading-6 text-slate-700">
+        <h3 id="objectives-heading" className="mb-1 font-bold text-[#0b2d4f]">Objectives and Areas of Focus</h3>
           <p>We aim to address immediate needs and create lasting opportunities in seven areas. Select an area to see how we plan to help.</p>
           {areas.map(({ icon: Icon, title, examples }) => (
             <details key={title} className="mt-3">
@@ -138,7 +149,8 @@ function Directory() {
               </ul>
             </details>
           ))}
-        </FolderRow>
+      </section>
+      <div className="mt-3 px-2">
         <FolderRow title="Our Core Values">
           <dl className="space-y-3">
             {values.map(([name, text]) => <div key={name}><dt className="font-bold">{name}</dt><dd>{text}</dd></div>)}
@@ -147,14 +159,32 @@ function Directory() {
         <FolderRow title="Our Commitment">
           We will listen to the people we serve, identify genuine needs and use donations responsibly to offer practical help and lasting opportunities. We plan to begin in Ghana in 2027 and expand as our resources and capacity grow.
         </FolderRow>
-      </FolderRow>
+      </div>
+    </section>
+  );
+}
+
+function Directory() {
+  return (
+    <section id="directory" aria-label="Foundation menu" className="min-w-0 scroll-mt-28 rounded-3xl bg-white px-4 py-5 text-[#0b2d4f] sm:px-7">
+      <div className="flex gap-2 border-b-2 border-teal-700 pb-3 text-sm font-bold sm:gap-3 sm:text-base">
+        <span className="flex-1">Menu</span><span className="flex-1">Purpose</span><span className="w-4" />
+      </div>
+      <a href="#about-foundation" className="flex items-center gap-2 border-b border-slate-200 py-4 text-sm hover:bg-teal-50 focus-visible:outline-teal-700 sm:gap-3 sm:text-base">
+        <span className="min-w-0 flex-1 font-semibold"><Folder size={17} aria-hidden className="mr-1 inline text-teal-700" />About the Foundation</span>
+        <span className="min-w-0 flex-1 text-slate-600">Our story and purpose</span><span aria-hidden className="w-4 text-teal-700">↗</span>
+      </a>
       <FolderRow title="Founder’s Message" purpose="A note from Kwaku Lotteryy">
-        <div className="space-y-4 py-4 text-sm leading-6 text-slate-700 sm:text-base sm:leading-7">
-          <p>Giving back to my country is something I deeply value. I believe that making a difference in society goes beyond providing information and guidance.</p>
+        <div className="grid items-start gap-5 py-5 min-[540px]:grid-cols-[minmax(120px,185px)_1fr]">
+          <Image src="/foundation/kwaku-founder.webp" alt="Kwaku Lotteryy, founder of the Foundation" width={900} height={1199} sizes="(min-width: 540px) 185px, 60vw" className="h-auto w-full max-w-56 rounded-2xl" />
+          <div className="space-y-3 text-sm leading-6 text-slate-700">
+          <p>Giving back is something I deeply value. I believe that making a difference in society goes beyond providing information and guidance.</p>
           <p>There are children who need educational support, patients who cannot afford medical treatment, young people who need opportunities to become financially independent, and vulnerable individuals who need assistance to improve their living conditions.</p>
           <p>The Kwaku Lotteryy Foundation has been established as a humanitarian initiative to contribute towards addressing these challenges. We may not be able to solve every problem, but we can make a difference in the lives of the people we are able to reach.</p>
-          <p>This is my way of giving back to society.</p>
+
+          <p className="font-semibold">This is my way of giving back to society.</p>
           <p><strong>Kwaku Lotteryy</strong><br />Founder, Kwaku Lotteryy Foundation.</p>
+          </div>
         </div>
       </FolderRow>
       <FolderRow title="Our Projects" purpose="Ongoing charitable projects">
@@ -203,6 +233,7 @@ export default function Foundation() {
           <p className="mt-3 text-lg">Beyond Travel, Touching Lives</p>
           <a href="#donate" className="mt-5 inline-block rounded-full bg-amber-200 px-6 py-2 font-bold text-[#0b2d4f] lg:hidden">Donate</a>
         </div>
+        <AboutFoundation />
         <div className="grid items-start gap-6 lg:grid-cols-[1.25fr_1fr]">
           <Directory />
           <section id="donate" className="min-w-0 scroll-mt-28 rounded-3xl bg-[#fffdf8] p-6 text-[#0b2d4f] sm:p-8">
