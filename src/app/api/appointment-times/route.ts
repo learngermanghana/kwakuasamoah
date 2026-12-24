@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSedifexConfig, liveConsultationEnabled } from "@/lib/sedifex-booking-config";
-import { CONSULTATION_PRODUCT_ID, GHANA_TIMEZONE, isLiveConsultationService, nextGhanaDate, validAppointmentDate, validAppointmentTime } from "@/lib/live-consultation";
+import { CONSULTATION_PRODUCT_ID, GHANA_TIMEZONE, isLiveConsultationService, dateInConsultationWindow, validAppointmentTime } from "@/lib/live-consultation";
 
 function response(payload: Record<string, unknown>, status = 200) {
   return NextResponse.json(payload, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -13,8 +13,7 @@ export async function GET(req: Request) {
   if (!liveConsultationEnabled() || !isLiveConsultationService(selected)) {
     return response({ error: "appointments-not-available" }, 404);
   }
-  if (!validAppointmentDate(date) || date < nextGhanaDate()
-    || date > new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10)
+  if (!dateInConsultationWindow(date)
     || params.has("storeId")) {
     return response({ error: "invalid-appointment-query" }, 400);
   }
