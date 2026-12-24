@@ -16,7 +16,10 @@ function load(name, dependencies = {}) {
   return module.exports;
 }
 const { siteConfig } = load("./site-config.ts");
-const { getSocialSettings } = load("./data.ts", { "./site-config": { siteConfig } });
+const { getSocialSettings } = load("./data.ts", {
+  "./site-config": { siteConfig },
+  "@/data/packages": { packages: [] },
+});
 const x = "https://x.com/kwakulotteryy";
 const fixture = async (t, settings) => {
   const env = process.env;
