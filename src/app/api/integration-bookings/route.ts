@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { getSedifexConfig, liveConsultationEnabled, type SedifexConfig } from "@/lib/sedifex-booking-config";
+import { CONSULTATION_PRODUCT_ID, GHANA_TIMEZONE, isLiveConsultationService, validAppointmentDate, validAppointmentTime, nextGhanaDate } from "@/lib/live-consultation";
 import { cleanBookingContact, validateBookingContact } from "@/lib/booking-validation";
 
 type BookingPayload = {
@@ -17,17 +19,6 @@ type BookingPayload = {
   paymentMethod?: string;
   attributes?: Record<string, unknown>;
 };
-
-type SedifexConfig = {
-  baseUrl: string;
-  apiKey?: string;
-  storeId?: string;
-  contractVersion: string;
-  checkoutReturnUrl: string;
-};
-
-const FALLBACK_BASE_URL = "https://us-central1-sedifex-web.cloudfunctions.net";
-const FALLBACK_RETURN_URL = "https://www.kwakulotteryy.com/payment/return";
 
 function cleanString(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
@@ -50,27 +41,6 @@ function normalizeServiceId(serviceId?: string) {
   if (!cleaned.toLowerCase().startsWith("draft-")) return cleaned;
   const withoutPrefix = cleaned.slice("draft-".length).trim();
   return withoutPrefix || undefined;
-}
-
-function getSedifexConfig(): SedifexConfig {
-  const baseUrl =
-    process.env.SEDIFEX_API_BASE_URL ||
-    process.env.SEDIFEX_INTEGRATION_API_BASE_URL ||
-    FALLBACK_BASE_URL;
-
-  return {
-    baseUrl,
-    apiKey:
-      process.env.SEDIFEX_INTEGRATION_API_KEY ||
-      process.env.SEDIFEX_PRODUCTS_API_KEY ||
-      process.env.SEDIFEX_BOOKING_API_KEY,
-    storeId:
-      process.env.SEDIFEX_BOOKING_TARGET_STORE_ID ||
-      process.env.SEDIFEX_STORE_ID ||
-      process.env.NEXT_PUBLIC_SEDIFEX_STORE_ID,
-    contractVersion: process.env.SEDIFEX_CONTRACT_VERSION || "2026-04-13",
-    checkoutReturnUrl: process.env.SEDIFEX_CHECKOUT_RETURN_URL || FALLBACK_RETURN_URL
-  };
 }
 
 function getHeaders(config: SedifexConfig): Record<string, string> {
@@ -155,7 +125,7 @@ type ServicePricing = {
   exchangeRateUpdatedAt?: string;
 };
 
-async function resolveServicePricing(config: SedifexConfig, serviceId: string, serviceName?: string): Promise<ServicePricing | undefined> {
+async function resolveServicePricing(config: SedifexConfig, serviceId: string, serviceName?: string, exactOnly = false): Promise<ServicePricing | undefined> {
   const endpoint = new URL("/v1IntegrationProducts", config.baseUrl);
   endpoint.searchParams.set("storeId", config.storeId || "");
 
@@ -184,9 +154,10 @@ async function resolveServicePricing(config: SedifexConfig, serviceId: string, s
   const match = items.find((item) => {
     const itemId = normalizeServiceId(cleanOptionalString(item.id));
     const itemName = cleanOptionalString(item.name);
+    if (liveConsultationEnabled() && !exactOnly && isLiveConsultationService(item.id)) return false;
 
     if (normalizedId && itemId && normalizedId === itemId) return true;
-    if (serviceName && itemName && serviceName === itemName) return true;
+    if (!exactOnly && serviceName && itemName && serviceName === itemName) return true;
     return false;
   });
 
@@ -206,6 +177,23 @@ async function resolveServicePricing(config: SedifexConfig, serviceId: string, s
     priceUsd,
     exchangeRateUpdatedAt: cleanOptionalString(match.exchangeRateUpdatedAt)
   };
+}
+
+async function verifiedConsultationPolicy(config: SedifexConfig) {
+  try {
+    // Safety check only on final submit, not on every date selection.
+    // A live checkout is disabled until Sedifex enables strict overlap protection.
+    const url = new URL("/v1IntegrationBookings", config.baseUrl);
+    url.search = new URLSearchParams({ publicCatalog: "1", slug: "~" + config.storeId }).toString();
+    const response = await fetch(url, { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000) });
+    if (!response.ok) return false;
+    const data = await response.json();
+    return data?.storeId === config.storeId && data.availability?.strict === true && data.availability?.enforce === true
+      && Array.isArray(data.directServices) && data.directServices.some((service: Record<string, unknown> | null) =>
+        service?.id === CONSULTATION_PRODUCT_ID && service.requiresAppointment === true && service.quoteRequired !== true);
+  } catch {
+    return false;
+  }
 }
 
 export async function POST(req: Request) {
@@ -239,8 +227,9 @@ export async function POST(req: Request) {
     );
   }
   const rawServiceId = cleanOptionalString(booking.serviceId);
-  const serviceId = normalizeServiceId(rawServiceId);
-  const serviceName = cleanOptionalString(booking.serviceName) || "Service booking";
+  const liveConsultation = liveConsultationEnabled() && isLiveConsultationService(rawServiceId);
+  const serviceId = liveConsultation ? CONSULTATION_PRODUCT_ID : normalizeServiceId(rawServiceId);
+  const serviceName = liveConsultation ? "Consultation Booking" : cleanOptionalString(booking.serviceName) || "Service booking";
   const bookingDate = cleanOptionalString(booking.bookingDate);
   const bookingTime = cleanOptionalString(booking.bookingTime);
   const paymentMethod = cleanOptionalString(booking.paymentMethod) || "paystack";
@@ -249,9 +238,18 @@ export async function POST(req: Request) {
   if (!bookingDate) return NextResponse.json({ ok: false, error: "missing-booking-date", message: "Booking date is required." }, { status: 400 });
   if (!bookingTime) return NextResponse.json({ ok: false, error: "missing-booking-time", message: "Booking time is required." }, { status: 400 });
 
+  if (liveConsultation && (!validAppointmentDate(bookingDate) || bookingDate < nextGhanaDate() || !validAppointmentTime(bookingTime))) {
+    return NextResponse.json({ ok: false, error: "invalid-appointment", message: "Choose an available future date and time in Ghana time." }, { status: 400 });
+  }
+
+  if (liveConsultation && !await verifiedConsultationPolicy(config)) {
+    return NextResponse.json({ ok: false, error: "appointment-policy-not-ready",
+      message: "Live consultation booking is not ready right now. Please contact us for help." }, { status: 503 });
+  }
+
   const pageUrl = cleanOptionalString(asRecord(booking.attributes).pageUrl) || req.headers.get("referer") || undefined;
 
-  const pricing = await resolveServicePricing(config, serviceId, serviceName);
+  const pricing = await resolveServicePricing(config, serviceId, serviceName, liveConsultation);
 
   if (!pricing) {
     return NextResponse.json(
@@ -328,7 +326,8 @@ export async function POST(req: Request) {
       syncStatus: "pending",
       syncRequestedAt,
       ...asRecord(booking.attributes),
-      currency: checkoutCurrency
+      currency: checkoutCurrency,
+      ...(liveConsultation ? { timezone: GHANA_TIMEZONE } : {})
     }
   };
 
