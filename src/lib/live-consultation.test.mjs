@@ -98,7 +98,7 @@ test("POST sends the exact appointment and existing store price/idempotency, the
     return Response.json({ error: "appointment-unavailable" }, { status: 409 });
   });
   const { POST } = load("../app/api/integration-bookings/route.ts", routeDeps(true));
-  const response = await POST(requestBooking({ paymentAmount: 1, attributes: { timezone: "Pacific/Auckland" } }));
+  const response = await POST(requestBooking({ paymentAmount: 1, attributes: { timezone: "Pacific/Auckland", listedAmount: 1, sourceChannel: "untrusted" } }));
   assert.equal(response.status, 409);
   assert.equal((await response.json()).error, "appointment-unavailable");
   assert.equal(calls.length, 3);
@@ -111,6 +111,8 @@ test("POST sends the exact appointment and existing store price/idempotency, the
   assert.equal(booking.idempotencyKey, "booking-fixture-attempt");
   assert.equal(booking.attributes.timezone, "Africa/Accra");
   assert.equal(booking.paymentAmount, 300);
+  assert.equal(booking.attributes.listedAmount, 300);
+  assert.equal(booking.attributes.sourceChannel, "client_website");
   assert.equal(booking.sourceChannel, "client_website");
   assert.equal(booking.initializePayment, true);
   assert.deepEqual(live.filterConflictedTime(["10:00", "10:30"], "10:00"), ["10:30"]);
