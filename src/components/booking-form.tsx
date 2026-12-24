@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { cleanBookingContact, validateBookingContact } from "@/lib/booking-validation";
-import { filterConflictedTime, GHANA_TIMEZONE, isLiveConsultationService, nextGhanaDate, validAppointmentDate } from "@/lib/live-consultation";
+import { filterConflictedTime, GHANA_TIMEZONE, isLiveConsultationService, consultationDateBounds, dateInConsultationWindow, rememberConflictedTime } from "@/lib/live-consultation";
 
 type ServiceOption = {
   id: string;
@@ -124,11 +124,12 @@ export function BookingForm({ serviceOptions, liveConsultationEnabled = false }:
 
   const [availability, setAvailability] = useState<{ key: string; times: string[]; error?: string } | null>(null);
   const [availabilityVersion, refreshAvailability] = useState(0);
-  const rejected = useRef<{ key: string; time: string } | null>(null);
+  const rejected = useRef(new Map<string, Set<string>>());
   const liveAppointment = liveConsultationEnabled && isLiveConsultationService(formState.serviceId);
   const selectedDate = formState.bookingDate;
   const selectedId = formState.serviceId;
-  const dateAndServiceKey = liveAppointment && validAppointmentDate(selectedDate) && selectedDate >= nextGhanaDate()
+  const dateBounds = consultationDateBounds();
+  const dateAndServiceKey = liveAppointment && dateInConsultationWindow(selectedDate, dateBounds)
     ? JSON.stringify([selectedId, selectedDate]) : "";
   const availabilityKey = dateAndServiceKey ? JSON.stringify([dateAndServiceKey, availabilityVersion]) : "";
   const timeOptions = availabilityKey && availability?.key === availabilityKey ? availability.times : [];
@@ -146,7 +147,7 @@ export function BookingForm({ serviceOptions, liveConsultationEnabled = false }:
         if (data?.serviceId !== selectedId || data.date !== selectedDate || data.timezone !== GHANA_TIMEZONE || !Array.isArray(data.times)) {
           throw new Error("Unable to load appointment times.");
         }
-        const excluded = rejected.current?.key === dateAndServiceKey ? rejected.current.time : undefined;
+        const excluded = rejected.current.get(dateAndServiceKey);
         if (!controller.signal.aborted) setAvailability({ key: availabilityKey, times: filterConflictedTime(data.times, excluded) });
       })
       .catch(() => {
@@ -200,7 +201,7 @@ export function BookingForm({ serviceOptions, liveConsultationEnabled = false }:
     return date.toISOString().split("T")[0];
   }, []);
 
-  const minimumDate = liveAppointment ? nextGhanaDate() : legacyMinimumDate;
+  const minimumDate = liveAppointment ? dateBounds.min : legacyMinimumDate;
 
   function validate(nextState: FormState) {
     const nextErrors: ValidationErrors = {};
@@ -212,6 +213,7 @@ export function BookingForm({ serviceOptions, liveConsultationEnabled = false }:
     if (!nextState.serviceId) nextErrors.serviceId = "Please choose a service.";
     if (!nextState.bookingDate) nextErrors.bookingDate = "Please choose your preferred date.";
     else if (nextState.bookingDate < minimumDate) nextErrors.bookingDate = "Please choose a future date.";
+    else if (liveAppointment && !dateInConsultationWindow(nextState.bookingDate, dateBounds)) nextErrors.bookingDate = "Please choose a valid date within the next 90 days.";
     if (liveAppointment && (!nextState.bookingTime || !timeOptions.includes(nextState.bookingTime))) nextErrors.bookingTime = "Choose an available Ghana-time appointment.";
     else if (!nextState.bookingTime) nextErrors.bookingTime = "Please choose your preferred time.";
     if (nextState.notes.length > 1000) nextErrors.notes = "Notes can be up to 1000 characters.";
@@ -267,7 +269,7 @@ export function BookingForm({ serviceOptions, liveConsultationEnabled = false }:
       const data = (await response.json().catch(() => null)) as BookingApiResponse | null;
 
       if (liveAppointment && response.status === 409 && data?.error === "appointment-unavailable") {
-        rejected.current = { key: dateAndServiceKey, time: formState.bookingTime };
+        rememberConflictedTime(rejected.current, dateAndServiceKey, formState.bookingTime);
         setFormState(previous => previous.serviceId === selectedId && previous.bookingDate === selectedDate
           ? { ...previous, bookingTime: "" } : previous);
         refreshAvailability(version => version + 1);
@@ -431,6 +433,7 @@ export function BookingForm({ serviceOptions, liveConsultationEnabled = false }:
             name="bookingDate"
             type="date"
             min={minimumDate}
+            max={liveAppointment ? dateBounds.max : undefined}
             value={formState.bookingDate}
             onChange={(event) => setFormState((previous) => ({ ...previous, bookingDate: event.target.value, bookingTime: liveAppointment ? "" : previous.bookingTime }))}
             className="w-full rounded-xl border border-[#d8d6cf] px-4 py-3 outline-none transition focus:border-[#0d6f73] focus:ring-2 focus:ring-[#0d6f73]/20"

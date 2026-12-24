@@ -18,10 +18,28 @@ export function validAppointmentTime(value: unknown): value is string {
   return typeof value === "string" && TIME.test(value);
 }
 
-export function nextGhanaDate(now = Date.now()) {
-  return new Date(now + 86_400_000).toISOString().slice(0, 10);
+const DAY_MS = 86_400_000;
+export const CONSULTATION_ADVANCE_DAYS = 90;
+
+export function consultationDateBounds(now = Date.now()) {
+  const offset = (days: number) => new Date(now + days * DAY_MS).toISOString().slice(0, 10);
+  return { min: offset(1), max: offset(CONSULTATION_ADVANCE_DAYS) };
 }
 
-export function filterConflictedTime(times: string[], rejected?: string) {
-  return [...new Set(times.filter(time => validAppointmentTime(time) && time !== rejected))];
+export function nextGhanaDate(now = Date.now()) {
+  return consultationDateBounds(now).min;
+}
+
+export function dateInConsultationWindow(value: unknown, bounds = consultationDateBounds()): value is string {
+  return validAppointmentDate(value) && value >= bounds.min && value <= bounds.max;
+}
+
+export function rememberConflictedTime(rejected: Map<string, Set<string>>, key: string, time: string) {
+  const times = rejected.get(key) ?? new Set<string>();
+  times.add(time);
+  rejected.set(key, times);
+}
+
+export function filterConflictedTime(times: string[], rejected?: ReadonlySet<string>) {
+  return [...new Set(times.filter(time => validAppointmentTime(time) && !rejected?.has(time)))];
 }
