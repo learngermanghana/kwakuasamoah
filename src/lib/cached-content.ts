@@ -72,7 +72,7 @@ const cachedHero = unstable_cache(
 
 const cachedSocialSettings = unstable_cache(
   () => withTimeout(getSocialSettings(), defaultSocialSettings),
-  ["kwaku-content-social-settings-v2"],
+  ["kwaku-content-social-settings-v3"],
   { revalidate: 24 * 60 * 60 },
 );
 
