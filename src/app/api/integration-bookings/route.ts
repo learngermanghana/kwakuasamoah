@@ -154,10 +154,11 @@ async function resolveServicePricing(config: SedifexConfig, serviceId: string, s
   const match = items.find((item) => {
     const itemId = normalizeServiceId(cleanOptionalString(item.id));
     const itemName = cleanOptionalString(item.name);
-    if (liveConsultationEnabled() && !exactOnly && isLiveConsultationService(item.id)) return false;
+    if (exactOnly) return item.id === serviceId;
+    if (liveConsultationEnabled() && isLiveConsultationService(item.id)) return false;
 
     if (normalizedId && itemId && normalizedId === itemId) return true;
-    if (!exactOnly && serviceName && itemName && serviceName === itemName) return true;
+    if (serviceName && itemName && serviceName === itemName) return true;
     return false;
   });
 
@@ -325,9 +326,10 @@ export async function POST(req: Request) {
       paymentCollectionMode: "online_checkout",
       syncStatus: "pending",
       syncRequestedAt,
-      ...asRecord(booking.attributes),
-      currency: checkoutCurrency,
-      ...(liveConsultation ? { timezone: GHANA_TIMEZONE } : {})
+      ...(liveConsultation
+        ? { timezone: GHANA_TIMEZONE, locale: cleanString(asRecord(booking.attributes).locale).slice(0, 32) || undefined }
+        : asRecord(booking.attributes)),
+      currency: checkoutCurrency
     }
   };
 
