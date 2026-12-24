@@ -21,11 +21,11 @@ const routeDeps = enabled => ({
   "next/server": { NextResponse: { json: (data, init) => Response.json(data, init) } },
   "@/lib/sedifex-booking-config": { getSedifexConfig: () => config, liveConsultationEnabled: () => enabled },
   "@/lib/live-consultation": live,
-  "@/lib/booking-validation": load("./booking-validation.ts")
+  "@/lib/booking-validation": load("./booking-validation.js")
 });
 const date = live.nextGhanaDate();
 const alias = "service-study-abroad-guidance-4ff4c2";
-const validIdentity = { customerName: "Fixture Customer", customerPhone: "+233241234567", customerEmail: "fixture@example.com" };
+const validIdentity = { customerName: "Fixture Customer", customerPhone: "+12025550142", customerEmail: "fixture@example.com" };
 const requestTimes = (id = alias, dateValue = date, extra = "") => new Request("https://fixture.example/api/appointment-times?" + new URLSearchParams({ serviceId: id, date: dateValue }) + extra);
 const requestBooking = (fields = {}) => new Request("https://fixture.example/api/integration-bookings", {
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
