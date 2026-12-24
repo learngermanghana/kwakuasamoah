@@ -115,7 +115,7 @@ test("POST sends the exact appointment and existing store price/idempotency, the
   assert.equal(booking.attributes.sourceChannel, "client_website");
   assert.equal(booking.sourceChannel, "client_website");
   assert.equal(booking.initializePayment, true);
-  assert.deepEqual(live.filterConflictedTime(["10:00", "10:30"], "10:00"), ["10:30"]);
+  assert.deepEqual(live.filterConflictedTime(["10:00", "10:30"], new Set(["10:00"])), ["10:30"]);
 });
 
 test("legacy nonappointment POST does not start live availability or policy reads", async t => {
@@ -130,4 +130,35 @@ test("legacy nonappointment POST does not start live availability or policy read
   const { POST } = load("../app/api/integration-bookings/route.ts", routeDeps(true));
   assert.equal((await POST(requestBooking({ serviceId: "legacy", serviceName: "Legacy" }))).status, 409);
   assert.deepEqual(paths, [["/v1IntegrationProducts", false], ["/v1IntegrationBookings", false]]);
+});
+
+test("consultation date horizon includes day 90 but not today or day 91", () => {
+  const bounds = live.consultationDateBounds(Date.parse("2026-12-31T23:59:59Z"));
+  assert.deepEqual(bounds, { min: "2027-01-01", max: "2027-03-31" });
+  assert.equal(live.dateInConsultationWindow("2026-12-31", bounds), false);
+  assert.equal(live.dateInConsultationWindow("2027-01-01", bounds), true);
+  assert.equal(live.dateInConsultationWindow("2027-03-31", bounds), true);
+  assert.equal(live.dateInConsultationWindow("2027-04-01", bounds), false);
+});
+
+test("sequential conflicts stay hidden across refreshes and preserve other date and service slots", () => {
+  const conflicts = new Map();
+  const key = JSON.stringify([alias, date]);
+  const other = JSON.stringify([alias, "2027-01-01"]);
+  const times = ["09:00", "10:00", "10:30"];
+  live.rememberConflictedTime(conflicts, key, "09:00");
+  live.rememberConflictedTime(conflicts, other, "10:30");
+  live.rememberConflictedTime(conflicts, key, "10:00");
+  assert.deepEqual(live.filterConflictedTime(times, conflicts.get(key)), ["10:30"]);
+  assert.deepEqual(live.filterConflictedTime(times, conflicts.get(other)), ["09:00", "10:00"]);
+});
+
+test("GET and POST reject day 91 without an upstream call", async t => {
+  const future = new Date(Date.now() + 91 * 86_400_000).toISOString().slice(0, 10);
+  const { GET } = load("../app/api/appointment-times/route.ts", routeDeps(true));
+  const { POST } = load("../app/api/integration-bookings/route.ts", routeDeps(true));
+  const fetch = t.mock.method(globalThis, "fetch", async () => { throw Error("Unexpected upstream call"); });
+  assert.equal((await GET(requestTimes(alias, future))).status, 400);
+  assert.equal((await POST(requestBooking({ bookingDate: future }))).status, 400);
+  assert.equal(fetch.mock.callCount(), 0);
 });
