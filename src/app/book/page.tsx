@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BookingForm } from "@/components/booking-form";
 import { getCachedServices } from "@/lib/cached-content";
+import { liveConsultationEnabled } from "@/lib/sedifex-booking-config";
 
 export const revalidate = 21600;
 export const maxDuration = 10;
@@ -49,7 +50,7 @@ export default async function BookPage() {
 
         <div>
           <Suspense fallback={<p className="text-sm text-slate-600">Loading booking form...</p>}>
-            <BookingForm serviceOptions={serviceOptions} />
+            <BookingForm serviceOptions={serviceOptions} liveConsultationEnabled={liveConsultationEnabled()} />
           </Suspense>
         </div>
       </div>
