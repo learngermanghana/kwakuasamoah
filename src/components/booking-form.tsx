@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { cleanBookingContact, validateBookingContact } from "@/lib/booking-validation";
+import { filterConflictedTime, GHANA_TIMEZONE, isLiveConsultationService, nextGhanaDate, validAppointmentDate } from "@/lib/live-consultation";
 
 type ServiceOption = {
   id: string;
@@ -18,6 +19,7 @@ type ServiceOption = {
 
 type BookingFormProps = {
   serviceOptions: ServiceOption[];
+  liveConsultationEnabled?: boolean;
 };
 
 type PaymentMethod = "paystack";
@@ -93,7 +95,7 @@ function getCheckoutUrl(data: BookingApiResponse | null) {
   );
 }
 
-export function BookingForm({ serviceOptions }: BookingFormProps) {
+export function BookingForm({ serviceOptions, liveConsultationEnabled = false }: BookingFormProps) {
   // Keep query-string service selection on the client so /book can be cached by the CDN.
   const searchParams = useSearchParams();
   const requestAttempt = useRef<{ signature: string; key: string } | null>(null);
@@ -120,6 +122,39 @@ export function BookingForm({ serviceOptions }: BookingFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [resultMessage, setResultMessage] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
+  const [availability, setAvailability] = useState<{ key: string; times: string[]; error?: string } | null>(null);
+  const [availabilityVersion, refreshAvailability] = useState(0);
+  const rejected = useRef<{ key: string; time: string } | null>(null);
+  const liveAppointment = liveConsultationEnabled && isLiveConsultationService(formState.serviceId);
+  const selectedDate = formState.bookingDate;
+  const selectedId = formState.serviceId;
+  const dateAndServiceKey = liveAppointment && validAppointmentDate(selectedDate) && selectedDate >= nextGhanaDate()
+    ? JSON.stringify([selectedId, selectedDate]) : "";
+  const availabilityKey = dateAndServiceKey ? JSON.stringify([dateAndServiceKey, availabilityVersion]) : "";
+  const timeOptions = availabilityKey && availability?.key === availabilityKey ? availability.times : [];
+  const loadingTimes = Boolean(availabilityKey && availability?.key !== availabilityKey);
+  const availabilityError = availability?.key === availabilityKey ? availability.error : undefined;
+
+  useEffect(() => {
+    if (!availabilityKey) return;
+    const controller = new AbortController();
+    const url = "/api/appointment-times?" + new URLSearchParams({ serviceId: selectedId, date: selectedDate }).toString();
+    fetch(url, { signal: controller.signal, cache: "no-store" })
+      .then(async response => {
+        if (!response.ok) throw new Error("Unable to load appointment times.");
+        const data = await response.json();
+        if (data?.serviceId !== selectedId || data.date !== selectedDate || data.timezone !== GHANA_TIMEZONE || !Array.isArray(data.times)) {
+          throw new Error("Unable to load appointment times.");
+        }
+        const excluded = rejected.current?.key === dateAndServiceKey ? rejected.current.time : undefined;
+        if (!controller.signal.aborted) setAvailability({ key: availabilityKey, times: filterConflictedTime(data.times, excluded) });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setAvailability({ key: availabilityKey, times: [], error: "Could not load available times. Try again." });
+      });
+    return () => controller.abort();
+  }, [availabilityKey, dateAndServiceKey, selectedDate, selectedId]);
+
   // A client-side transition from one service to another should update the selection.
   // Don't reset form fields when the visitor simply edits their booking details.
   useEffect(() => {
@@ -129,7 +164,7 @@ export function BookingForm({ serviceOptions }: BookingFormProps) {
     setFormState((current) =>
       current.serviceId === service.id
         ? current
-        : { ...current, serviceId: service.id, serviceName: service.name }
+        : { ...current, serviceId: service.id, serviceName: service.name, bookingTime: "" }
     );
   }, [prefilledServiceId, prefilledServiceName, serviceOptions]);
 
@@ -159,11 +194,13 @@ export function BookingForm({ serviceOptions }: BookingFormProps) {
     return selectedService.priceLabel || "Price will be confirmed before checkout";
   }, [selectedService]);
 
-  const minimumDate = useMemo(() => {
+  const legacyMinimumDate = useMemo(() => {
     const date = new Date();
     date.setDate(date.getDate() + 1);
     return date.toISOString().split("T")[0];
   }, []);
+
+  const minimumDate = liveAppointment ? nextGhanaDate() : legacyMinimumDate;
 
   function validate(nextState: FormState) {
     const nextErrors: ValidationErrors = {};
@@ -175,7 +212,8 @@ export function BookingForm({ serviceOptions }: BookingFormProps) {
     if (!nextState.serviceId) nextErrors.serviceId = "Please choose a service.";
     if (!nextState.bookingDate) nextErrors.bookingDate = "Please choose your preferred date.";
     else if (nextState.bookingDate < minimumDate) nextErrors.bookingDate = "Please choose a future date.";
-    if (!nextState.bookingTime) nextErrors.bookingTime = "Please choose your preferred time.";
+    if (liveAppointment && (!nextState.bookingTime || !timeOptions.includes(nextState.bookingTime))) nextErrors.bookingTime = "Choose an available Ghana-time appointment.";
+    else if (!nextState.bookingTime) nextErrors.bookingTime = "Please choose your preferred time.";
     if (nextState.notes.length > 1000) nextErrors.notes = "Notes can be up to 1000 characters.";
     if (!nextState.consent) nextErrors.consent = "Please confirm consent so we can follow up.";
     if (!nextState.agreement) nextErrors.agreement = "Please accept the booking terms to continue.";
@@ -209,7 +247,7 @@ export function BookingForm({ serviceOptions }: BookingFormProps) {
         sourceChannel: "client_website",
         sourceLabel: "Client website",
         pageUrl: window.location.href,
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        timezone: liveAppointment ? GHANA_TIMEZONE : Intl.DateTimeFormat().resolvedOptions().timeZone,
         locale: navigator.language
       }
     };
@@ -227,6 +265,15 @@ export function BookingForm({ serviceOptions }: BookingFormProps) {
         body: JSON.stringify({ ...payload, idempotencyKey: requestAttempt.current.key })
       });
       const data = (await response.json().catch(() => null)) as BookingApiResponse | null;
+
+      if (liveAppointment && response.status === 409 && data?.error === "appointment-unavailable") {
+        rejected.current = { key: dateAndServiceKey, time: formState.bookingTime };
+        setFormState(previous => previous.serviceId === selectedId && previous.bookingDate === selectedDate
+          ? { ...previous, bookingTime: "" } : previous);
+        refreshAvailability(version => version + 1);
+        setResultMessage({ kind: "error", text: "That time is no longer available. Choose another time." });
+        return;
+      }
 
       if (!response.ok || !data?.ok) {
         if (data?.fieldErrors) setErrors((previous) => ({ ...previous, ...data.fieldErrors }));
@@ -360,7 +407,8 @@ export function BookingForm({ serviceOptions }: BookingFormProps) {
             setFormState((previous) => ({
               ...previous,
               serviceId: event.target.value,
-              serviceName: selected?.name || ""
+              serviceName: selected?.name || "",
+              bookingTime: liveConsultationEnabled && (isLiveConsultationService(previous.serviceId) || isLiveConsultationService(event.target.value)) ? "" : previous.bookingTime
             }));
           }}
           className="w-full rounded-xl border border-[#d8d6cf] px-4 py-3 outline-none transition focus:border-[#0d6f73] focus:ring-2 focus:ring-[#0d6f73]/20"
@@ -377,30 +425,35 @@ export function BookingForm({ serviceOptions }: BookingFormProps) {
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-1">
-          <label htmlFor="bookingDate" className="block text-sm font-medium text-zinc-900">Preferred date *</label>
+          <label htmlFor="bookingDate" className="block text-sm font-medium text-zinc-900">{liveAppointment ? "Appointment date *" : "Preferred date *"}</label>
           <input
             id="bookingDate"
             name="bookingDate"
             type="date"
             min={minimumDate}
             value={formState.bookingDate}
-            onChange={(event) => setFormState((previous) => ({ ...previous, bookingDate: event.target.value }))}
+            onChange={(event) => setFormState((previous) => ({ ...previous, bookingDate: event.target.value, bookingTime: liveAppointment ? "" : previous.bookingTime }))}
             className="w-full rounded-xl border border-[#d8d6cf] px-4 py-3 outline-none transition focus:border-[#0d6f73] focus:ring-2 focus:ring-[#0d6f73]/20"
           />
           {errors.bookingDate ? <p className="text-sm text-red-700">{errors.bookingDate}</p> : null}
         </div>
         <div className="space-y-1">
-          <label htmlFor="bookingTime" className="block text-sm font-medium text-zinc-900">Preferred time *</label>
+          <label htmlFor="bookingTime" className="block text-sm font-medium text-zinc-900">{liveAppointment ? "Available time (Ghana time, UTC) *" : "Preferred time *"}</label>
           <select
             id="bookingTime"
             name="bookingTime"
+            disabled={liveAppointment && (!timeOptions.length || loadingTimes)}
             value={formState.bookingTime}
             onChange={(event) => setFormState((previous) => ({ ...previous, bookingTime: event.target.value }))}
             className="w-full rounded-xl border border-[#d8d6cf] px-4 py-3 outline-none transition focus:border-[#0d6f73] focus:ring-2 focus:ring-[#0d6f73]/20"
           >
             <option value="">Select time</option>
-            {TIME_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            {(liveAppointment ? timeOptions.map(value => ({ value, label: value })) : TIME_OPTIONS).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
+          {liveAppointment && !formState.bookingDate ? <p className="text-xs text-slate-500">Choose a date to check times.</p> : null}
+          {liveAppointment && loadingTimes ? <p role="status" className="text-xs text-slate-500">Checking available times…</p> : null}
+          {liveAppointment && availabilityError ? <p role="status" className="text-sm text-red-700">{availabilityError} <button type="button" className="underline" onClick={() => refreshAvailability(version => version + 1)}>Try again</button></p> : null}
+          {liveAppointment && availabilityKey && !loadingTimes && !availabilityError && !timeOptions.length ? <p role="status" className="text-sm text-slate-600">No available times on this date. Choose another date.</p> : null}
           {errors.bookingTime ? <p className="text-sm text-red-700">{errors.bookingTime}</p> : null}
         </div>
       </div>
@@ -465,7 +518,7 @@ export function BookingForm({ serviceOptions }: BookingFormProps) {
       <button
         type="submit"
         className="rounded-2xl bg-[#0d6f73] px-6 py-3 font-semibold text-white transition hover:bg-[#0a5b5f] disabled:cursor-not-allowed disabled:opacity-60"
-        disabled={isSubmitting}
+        disabled={isSubmitting || (liveAppointment && (!formState.bookingTime || !timeOptions.includes(formState.bookingTime)))}
       >
         {isSubmitting ? "Saving booking..." : "Submit booking request"}
       </button>
