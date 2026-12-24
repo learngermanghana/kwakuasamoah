@@ -5,7 +5,7 @@ import { HeartHandshake, Hospital, GraduationCap, HouseHeart, Accessibility, Use
 import { DonationForm } from "./form";
 import { donationStore } from "./donation";
 
-const description = "The Kwaku Lotteryy Foundation plans to begin in Ghana in 2027, helping people facing hardship access healthcare, education and everyday essentials.";
+const description = "The Kwaku Lotteryy Foundation aims to help people facing hardship access healthcare, education and everyday essentials.";
 
 export const metadata = {
   title: "Foundation",
@@ -157,7 +157,7 @@ function AboutFoundation() {
           </dl>
         </FolderRow>
         <FolderRow title="Our Commitment">
-          We will listen to the people we serve, identify genuine needs and use donations responsibly to offer practical help and lasting opportunities. We plan to begin in Ghana in 2027 and expand as our resources and capacity grow.
+          We will listen to the people we serve, identify genuine needs and use donations responsibly to offer practical help and lasting opportunities. We plan to expand as our resources and capacity grow.
         </FolderRow>
       </div>
     </section>
@@ -188,10 +188,10 @@ function Directory() {
         </div>
       </FolderRow>
       <FolderRow title="Our Projects" purpose="Ongoing charitable projects">
-        <FolderRow title="Ongoing Projects">Our first projects in Ghana are in planning. No active projects have been announced.</FolderRow>
+        <FolderRow title="Ongoing Projects">We’re planning our first projects. No active projects have been announced.</FolderRow>
       </FolderRow>
       <FolderRow title="Upcoming Projects" purpose="Planned charitable projects and donation exercises">
-        <FolderRow title="Project Calendar">We plan to begin in Ghana in 2027. Dates and locations for the first donation exercises have yet to be announced.</FolderRow>
+        <FolderRow title="Project Calendar">Dates and locations for the first donation exercises have yet to be announced.</FolderRow>
         <FolderRow title="Volunteer or Donate Supplies">Tell us where you are based, when you are available and what you would like to contribute.<Email subject="Outreach support">Offer outreach support</Email></FolderRow>
       </FolderRow>
       <FolderRow title="Completed Projects" purpose="Past charitable projects and their results">
@@ -227,7 +227,7 @@ export default function Foundation() {
       <div className="mx-auto max-w-7xl px-4 py-9 sm:px-7 lg:py-14">
         <div className="mb-8 text-center">
           <div className="mb-4 flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-widest text-amber-200">
-            <HeartHandshake size={28} aria-hidden /> Ghana · Planned launch 2027
+            <HeartHandshake size={28} aria-hidden /> Supporting people facing hardship
           </div>
           <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Kwaku Lotteryy <span className="text-amber-200">Foundation</span></h1>
           <p className="mt-3 text-lg">Beyond Travel, Touching Lives</p>
