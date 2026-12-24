@@ -373,6 +373,29 @@ function getSocialLink(
   );
 }
 
+function firstYoutubeLink(...values: unknown[]): string {
+  for (const value of values) {
+    if (typeof value !== "string" || !value.trim()) continue;
+    try {
+      const url = new URL(value.trim());
+      if (url.protocol !== "https:" || url.username || url.password || url.port) continue;
+      if (url.hostname === "youtu.be" && /^\/[A-Za-z0-9_-]{11}\/?$/.test(url.pathname)) {
+        return url.href;
+      }
+      if (!["youtube.com", "www.youtube.com", "m.youtube.com"].includes(url.hostname)) continue;
+      // Allow channel and content pages, not generic redirect endpoints.
+      if (/^\/(?:@[^/]+|(?:channel|c|user|shorts|live)\/[^/]+)(?:\/|$)/.test(url.pathname)
+        || (url.pathname === "/watch" && /^[A-Za-z0-9_-]{11}$/.test(url.searchParams.get("v") ?? ""))
+        || (url.pathname === "/playlist" && /^[A-Za-z0-9_-]+$/.test(url.searchParams.get("list") ?? ""))) {
+        return url.href;
+      }
+    } catch {
+      // Invalid profile links must not replace the site's configured channel.
+    }
+  }
+  return "";
+}
+
 function mapSedifexSocialSettings(
   settings: SedifexSocialSettingsPayload,
 ): SocialSettings {
@@ -417,10 +440,11 @@ function mapSedifexSocialSettings(
       getSocialLink(settings, "tiktok"),
       defaultSocialSettings.tiktok,
     ),
-    youtube: firstNonEmpty(
-      getSocialLink(settings, "youtube"),
-      defaultSocialSettings.youtube,
-    ),
+    youtube: firstYoutubeLink(
+      settings.youtube,
+      settings.socialLinks?.youtube,
+      settings.socials?.youtube,
+    ) || defaultSocialSettings.youtube,
     x: firstNonEmpty(
       getSocialLink(settings, "x", "twitter"),
       defaultSocialSettings.x,
