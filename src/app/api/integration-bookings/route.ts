@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSedifexConfig, liveConsultationEnabled, type SedifexConfig } from "@/lib/sedifex-booking-config";
-import { CONSULTATION_PRODUCT_ID, GHANA_TIMEZONE, isLiveConsultationService, validAppointmentDate, validAppointmentTime, nextGhanaDate } from "@/lib/live-consultation";
+import { CONSULTATION_PRODUCT_ID, GHANA_TIMEZONE, isLiveConsultationService, dateInConsultationWindow, validAppointmentTime } from "@/lib/live-consultation";
 import { cleanBookingContact, validateBookingContact } from "@/lib/booking-validation";
 
 type BookingPayload = {
@@ -239,7 +239,7 @@ export async function POST(req: Request) {
   if (!bookingDate) return NextResponse.json({ ok: false, error: "missing-booking-date", message: "Booking date is required." }, { status: 400 });
   if (!bookingTime) return NextResponse.json({ ok: false, error: "missing-booking-time", message: "Booking time is required." }, { status: 400 });
 
-  if (liveConsultation && (!validAppointmentDate(bookingDate) || bookingDate < nextGhanaDate() || !validAppointmentTime(bookingTime))) {
+  if (liveConsultation && (!dateInConsultationWindow(bookingDate) || !validAppointmentTime(bookingTime))) {
     return NextResponse.json({ ok: false, error: "invalid-appointment", message: "Choose an available future date and time in Ghana time." }, { status: 400 });
   }
 
